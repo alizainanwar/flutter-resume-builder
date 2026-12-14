@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../data/resume_controller.dart';
+import '../../data/sample_data.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../editor/editor_view.dart';
+import '../templates/cv_templates.dart';
+import '../templates/template_catalog.dart';
+import '../templates/templates_view.dart';
 
 class _Section {
   const _Section(
@@ -142,6 +146,17 @@ class HomeView extends StatelessWidget {
                     Get.to(() => const EditorView(section: 'personal')),
               ),
               const SizedBox(height: 28),
+              SectionHeader(
+                title: 'Templates',
+                subtitle: 'Live designs, styled with your details.',
+                trailing: TextButton(
+                  onPressed: openTemplates,
+                  child: const Text('See all'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _TemplateStrip(activeTemplateId: r.templateId),
+              const SizedBox(height: 28),
               const SectionHeader(
                 title: 'Your CV sections',
                 subtitle: 'Tap a section to add or edit its details.',
@@ -156,36 +171,6 @@ class HomeView extends StatelessWidget {
                     done: _doneFor(s.key, c),
                     onTap: () => Get.to(() => EditorView(section: s.key)),
                   ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              AppCard(
-                color: AppColors.goldSoft,
-                child: Row(
-                  children: [
-                    const IconTile(
-                      icon: Icons.auto_awesome_rounded,
-                      color: AppColors.navy,
-                      background: Colors.white,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Templates are coming next',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'ATS, Europass, Modern, Minimal, Creative and Academic designs, with PDF export.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],
@@ -418,6 +403,90 @@ class _SectionTile extends StatelessWidget {
           else
             const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
         ],
+      ),
+    );
+  }
+}
+
+/// Horizontally scrolling live template thumbnails on the home screen.
+class _TemplateStrip extends StatelessWidget {
+  const _TemplateStrip({required this.activeTemplateId});
+  final String activeTemplateId;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<ResumeController>();
+    final preview = c.active.fullName.trim().isEmpty
+        ? sampleResume()
+        : c.active;
+    return SizedBox(
+      height: 232,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: templateCatalog.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 14),
+        itemBuilder: (context, i) {
+          final t = templateCatalog[i];
+          final applied = t.id == activeTemplateId;
+          return SizedBox(
+            width: 138,
+            child: Material(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                onTap: () => openTemplatePreview(t.id),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(
+                      color: applied ? AppColors.gold : AppColors.line,
+                      width: applied ? 2 : 1,
+                    ),
+                    boxShadow: softShadow(),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: CvThumbnail(resume: preview, templateId: t.id),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.name,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (applied)
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 17,
+                              color: AppColors.green,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
