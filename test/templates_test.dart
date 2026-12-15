@@ -56,12 +56,23 @@ void main() {
       });
     }
 
-    test('catalog has the three Day 2 templates', () {
+    test('catalog covers every standard CV format', () {
       expect(
         templateCatalog.map((t) => t.id),
-        containsAll(['ats', 'europass', 'modern']),
+        containsAll([
+          'ats',
+          'europass',
+          'modern',
+          'minimal',
+          'creative',
+          'academic',
+          'executive',
+        ]),
       );
+      expect(templateCatalog.length, 7);
       expect(templateById('unknown').id, 'modern');
+      expect(accentPalette.length, greaterThanOrEqualTo(8));
+      expect(fontSizeOptions.map((o) => o.$2), contains(1.0));
     });
   });
 
@@ -102,9 +113,21 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Pick a look you love'), findsOneWidget);
-        expect(find.text('ATS Classic'), findsOneWidget);
-        expect(find.text('Europass'), findsOneWidget);
-        expect(find.text('Modern'), findsOneWidget);
+        for (final name in [
+          'ATS Classic',
+          'Europass',
+          'Modern',
+          'Minimal',
+          'Creative',
+          'Academic',
+          'Executive',
+        ]) {
+          expect(
+            find.text(name, skipOffstage: false),
+            findsWidgets,
+            reason: '$name card should be in the gallery',
+          );
+        }
         expect(tester.takeException(), isNull);
       });
 
@@ -150,6 +173,66 @@ void main() {
       expect(find.text('Template in use'), findsOneWidget);
       Get.closeCurrentSnackbar();
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('accent colour and font size customise and persist', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: buildAppTheme(),
+          home: const TemplatePreviewView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final controller = Get.find<TemplatesController>();
+      final resumes = Get.find<ResumeController>();
+      expect(controller.isCustomised, isFalse);
+
+      final pageScroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('accent-Teal')),
+        300,
+        scrollable: pageScroll,
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('accent-Teal')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('accent-Teal')));
+      await tester.pumpAndSettle();
+      expect(controller.accent.value, AppColors.teal.toARGB32());
+      expect(resumes.active.accentColor, AppColors.teal.toARGB32());
+      expect(controller.previewResume.accentColor, AppColors.teal.toARGB32());
+      expect(find.text('Reset'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Large'),
+        200,
+        scrollable: pageScroll,
+      );
+      await tester.ensureVisible(find.text('Large'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Large'));
+      await tester.pumpAndSettle();
+      expect(controller.fontScale.value, 1.1);
+      expect(resumes.active.fontScale, 1.1);
+
+      await tester.scrollUntilVisible(
+        find.text('Reset'),
+        -300,
+        scrollable: pageScroll,
+      );
+      await tester.ensureVisible(find.text('Reset'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(controller.isCustomised, isFalse);
+      expect(resumes.active.accentColor, AppColors.navy.toARGB32());
+      expect(resumes.active.fontScale, 1.0);
       expect(tester.takeException(), isNull);
     });
   });

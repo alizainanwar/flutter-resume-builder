@@ -106,12 +106,12 @@ class TemplatesView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'More designs on the way',
+                            'Make it yours',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            'Minimal, Creative and Academic templates, plus colour and font controls, arrive next.',
+                            'Open any design to change its accent colour and font size. Your choices are saved with the CV.',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -337,6 +337,8 @@ class TemplatePreviewView extends StatelessWidget {
                   );
                 },
               ),
+              const SizedBox(height: 22),
+              const _CustomisePanel(),
               if (c.usingSample) ...[
                 const SizedBox(height: 18),
                 AppCard(
@@ -468,6 +470,231 @@ class _SwitcherChip extends StatelessWidget {
                   color: selected ? Colors.white : AppColors.ink,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Accent colour + font size controls for the selected template.
+/// Changes preview live and are saved with the CV straight away.
+class _CustomisePanel extends StatelessWidget {
+  const _CustomisePanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<TemplatesController>();
+    final theme = Theme.of(context);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const IconTile(
+                icon: Icons.tune_rounded,
+                color: AppColors.navy,
+                background: AppColors.goldSoft,
+                size: 40,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Customise', style: theme.textTheme.titleMedium),
+                    Text(
+                      'Colour and font size, previewed live.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Obx(
+                () => c.isCustomised
+                    ? TextButton.icon(
+                        onPressed: c.resetCustomisation,
+                        icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                        label: const Text('Reset'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.muted,
+                          textStyle: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'ACCENT COLOUR',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.6,
+              fontSize: 11.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Obx(
+            () => Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final (name, color) in accentPalette)
+                  _AccentSwatch(
+                    name: name,
+                    color: color,
+                    selected: c.accent.value == color.toARGB32(),
+                    onTap: () => c.setAccent(color.toARGB32()),
+                  ),
+              ],
+            ),
+          ),
+          Obx(
+            () => c.selectedId.value == 'europass'
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'Europass keeps its official EU blue; the accent applies to the other designs.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            'FONT SIZE',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.6,
+              fontSize: 11.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Obx(
+            () => Row(
+              children: [
+                for (final (label, scale) in fontSizeOptions) ...[
+                  Expanded(
+                    child: _FontSizeOption(
+                      label: label,
+                      scale: scale,
+                      selected: c.fontScale.value == scale,
+                      onTap: () => c.setFontScale(scale),
+                    ),
+                  ),
+                  if (scale != fontSizeOptions.last.$2)
+                    const SizedBox(width: 10),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.name,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$name accent colour',
+      child: InkWell(
+        key: ValueKey('accent-$name'),
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? AppColors.gold : Colors.white,
+              width: selected ? 3.5 : 2,
+            ),
+            boxShadow: softShadow(0.12),
+          ),
+          child: selected
+              ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+class _FontSizeOption extends StatelessWidget {
+  const _FontSizeOption({
+    required this.label,
+    required this.scale,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final double scale;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.navy : AppColors.background,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppColors.navy : AppColors.line,
+            ),
+          ),
+          child: Column(
+            children: [
+              Text(
+                'Aa',
+                style: TextStyle(
+                  fontSize: 15 * scale + 4,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? AppColors.gold : AppColors.ink,
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppColors.muted,
                 ),
               ),
             ],
