@@ -36,6 +36,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   get: ^4.7.3
   get_storage: ^2.1.1
+  pdf: ^3.12.0
+  printing: ^5.14.3
 
 dev_dependencies:
   flutter_test:
@@ -89,3 +91,8 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# pdf 3.12 pulls image 4.11, which does not compile against the archive
+# version pdf allows; pin image to the last compatible release.
+dependency_overrides:
+  image: 4.3.0

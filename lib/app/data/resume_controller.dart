@@ -56,6 +56,15 @@ class ResumeController extends GetxController {
 
   void select(String id) => activeId.value = id;
 
+  void rename(String id, String title) {
+    final clean = title.trim();
+    if (clean.isEmpty) return;
+    for (final r in resumes) {
+      if (r.id == id) r.title = clean;
+    }
+    save();
+  }
+
   void duplicate(String id) {
     final source = resumes.firstWhere((e) => e.id == id);
     final copy = source.copy(title: '${source.title} copy');

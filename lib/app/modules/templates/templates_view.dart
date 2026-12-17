@@ -6,6 +6,7 @@ import '../../data/resume_controller.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../editor/editor_view.dart';
+import '../export/export_controller.dart';
 import 'cv_templates.dart';
 import 'template_catalog.dart';
 import 'templates_controller.dart';
@@ -278,6 +279,24 @@ class TemplatePreviewView extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Obx(() => Text(templateById(c.selectedId.value).name)),
+        actions: [
+          IconButton(
+            tooltip: 'Export PDF',
+            icon: const Icon(Icons.picture_as_pdf_rounded),
+            onPressed: () {
+              if (c.usingSample) {
+                Get.snackbar(
+                  'Add your details first',
+                  'This preview uses sample data. Add your own, then export.',
+                  snackPosition: SnackPosition.BOTTOM,
+                  margin: const EdgeInsets.all(16),
+                );
+                return;
+              }
+              showExportSheet(c.previewResume, templateId: c.selectedId.value);
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: Obx(() {

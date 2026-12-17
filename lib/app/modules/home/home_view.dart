@@ -5,6 +5,8 @@ import '../../data/sample_data.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../editor/editor_view.dart';
+import '../export/export_controller.dart';
+import '../saved/saved_view.dart';
 import '../templates/cv_templates.dart';
 import '../templates/template_catalog.dart';
 import '../templates/templates_view.dart';
@@ -144,6 +146,58 @@ class HomeView extends StatelessWidget {
                 completion: r.completion,
                 onContinue: () =>
                     Get.to(() => const EditorView(section: 'personal')),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: PrimaryButton(
+                      label: 'Export PDF',
+                      icon: Icons.picture_as_pdf_rounded,
+                      color: AppColors.teal,
+                      onPressed: () {
+                        if (r.fullName.trim().isEmpty) {
+                          Get.snackbar(
+                            'Add your name first',
+                            'Fill in your personal info, then export your PDF.',
+                            snackPosition: SnackPosition.BOTTOM,
+                            margin: const EdgeInsets.all(16),
+                          );
+                          return;
+                        }
+                        showExportSheet(r);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Get.to(() => const SavedView()),
+                      icon: const Icon(Icons.folder_copy_rounded, size: 19),
+                      label: Text(
+                        c.resumes.length == 1
+                            ? 'My CVs'
+                            : 'My CVs (${c.resumes.length})',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.navy,
+                        backgroundColor: AppColors.surface,
+                        minimumSize: const Size.fromHeight(54),
+                        side: const BorderSide(
+                          color: AppColors.line,
+                          width: 1.4,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 28),
               SectionHeader(
