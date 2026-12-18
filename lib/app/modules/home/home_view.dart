@@ -137,15 +137,17 @@ class HomeView extends StatelessWidget {
                 ).textTheme.bodySmall?.copyWith(fontSize: 14.5),
               ),
               const SizedBox(height: 24),
-              _HeroCard(
-                name: r.displayName,
-                headline: r.headline.trim().isEmpty
-                    ? 'Add your headline to get started'
-                    : r.headline,
-                initials: r.initials,
-                completion: r.completion,
-                onContinue: () =>
-                    Get.to(() => const EditorView(section: 'personal')),
+              FadeSlideIn(
+                child: _HeroCard(
+                  name: r.displayName,
+                  headline: r.headline.trim().isEmpty
+                      ? 'Add your headline to get started'
+                      : r.headline,
+                  initials: r.initials,
+                  completion: r.completion,
+                  onContinue: () =>
+                      Get.to(() => const EditorView(section: 'personal')),
+                ),
               ),
               const SizedBox(height: 16),
               Row(
@@ -216,17 +218,20 @@ class HomeView extends StatelessWidget {
                 subtitle: 'Tap a section to add or edit its details.',
               ),
               const SizedBox(height: 16),
-              ..._sections.map(
-                (s) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _SectionTile(
-                    section: s,
-                    detail: _detailFor(s.key, c),
-                    done: _doneFor(s.key, c),
-                    onTap: () => Get.to(() => EditorView(section: s.key)),
+              for (var i = 0; i < _sections.length; i++)
+                FadeSlideIn(
+                  index: i,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _SectionTile(
+                      section: _sections[i],
+                      detail: _detailFor(_sections[i].key, c),
+                      done: _doneFor(_sections[i].key, c),
+                      onTap: () =>
+                          Get.to(() => EditorView(section: _sections[i].key)),
+                    ),
                   ),
                 ),
-              ),
             ],
           );
         }),

@@ -43,8 +43,14 @@ class SavedView extends StatelessWidget {
                 ).textTheme.bodySmall?.copyWith(fontSize: 14.5),
               ),
               const SizedBox(height: 24),
-              for (final r in resumes) ...[
-                _SavedCard(resume: r, isActive: r.id == c.activeId.value),
+              for (var i = 0; i < resumes.length; i++) ...[
+                FadeSlideIn(
+                  index: i,
+                  child: _SavedCard(
+                    resume: resumes[i],
+                    isActive: resumes[i].id == c.activeId.value,
+                  ),
+                ),
                 const SizedBox(height: 16),
               ],
               AddItemButton(

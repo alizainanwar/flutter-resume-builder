@@ -91,11 +91,28 @@ class _Cv {
   List<LanguageItem> get languages =>
       r.languages.where((l) => l.name.trim().isNotEmpty).toList();
 
-  /// Lets long emails/URLs wrap inside narrow columns.
+  /// Lets long emails/URLs wrap inside narrow columns without leaving an
+  /// orphan like ".com" on its own line: the break opportunity goes before
+  /// the @ (so "@example.com" stays together), and dots are word-joined.
   static String breakable(String value) => value
-      .replaceAll('@', '@\u200B')
-      .replaceAll('.', '.\u200B')
+      .replaceAll('@', '\u200B@')
+      .replaceAll('.', '\u2060.\u2060')
       .replaceAll('/', '/\u200B');
+
+  /// Joins with a middle dot that can never start a wrapped line: the space
+  /// before the dot is non-breaking, so the dot stays with the item before
+  /// it and the next item starts the new line.
+  static String dotted(Iterable<String> items) => items.join('\u00A0\u00B7 ');
+
+  /// Contact lines shrink a step when they are long, so a typical email or
+  /// website fits a narrow sidebar on one line instead of wrapping.
+  static double contactSize(String value, double base) {
+    final length = value.trim().length;
+    if (length > 30) return base - 2.5;
+    if (length > 24) return base - 1.5;
+    if (length > 20) return base - 0.5;
+    return base;
+  }
 
   static String dates(String start, String end) {
     final a = start.trim(), b = end.trim();
@@ -416,9 +433,11 @@ class _EuropassTemplate extends StatelessWidget {
                             children: [
                               Icon(c.$1, size: 14 * s, color: _blue),
                               SizedBox(width: 7 * s),
-                              Text(
-                                _Cv.breakable(c.$2.trim()),
-                                style: cv.text(12.5),
+                              Flexible(
+                                child: Text(
+                                  _Cv.breakable(c.$2.trim()),
+                                  style: cv.text(_Cv.contactSize(c.$2, 12.5)),
+                                ),
                               ),
                             ],
                           ),
@@ -704,7 +723,14 @@ class _ModernTemplate extends StatelessWidget {
                     Icon(c.$1, size: 15 * s, color: AppColors.gold),
                     SizedBox(width: 10 * s),
                     Expanded(
-                      child: Text(c.$2.trim(), style: cv.text(12, color: soft)),
+                      child: Text(
+                        _Cv.breakable(c.$2.trim()),
+                        style: cv.text(
+                          _Cv.contactSize(c.$2, 12),
+                          color: soft,
+                          height: 1.35,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1077,7 +1103,7 @@ class _MinimalTemplate extends StatelessWidget {
           if (cv.contacts.isNotEmpty) ...[
             SizedBox(height: 22 * s),
             Text(
-              cv.contacts.map((c) => c.$2.trim()).join('    ·    '),
+              _Cv.dotted(cv.contacts.map((c) => _Cv.breakable(c.$2.trim()))),
               style: cv.text(12, color: AppColors.muted),
             ),
           ],
@@ -1156,7 +1182,7 @@ class _MinimalTemplate extends StatelessWidget {
                       children: [
                         _label('Skills'),
                         Text(
-                          r.skills.join('  ·  '),
+                          _Cv.dotted(r.skills),
                           style: cv.text(12.5, height: 1.7),
                         ),
                       ],
@@ -1326,11 +1352,13 @@ class _CreativeTemplate extends StatelessWidget {
                           children: [
                             Icon(c.$1, size: 14 * s, color: Colors.white),
                             SizedBox(width: 7 * s),
-                            Text(
-                              _Cv.breakable(c.$2.trim()),
-                              style: cv.text(
-                                12.5,
-                                color: Colors.white.withValues(alpha: 0.92),
+                            Flexible(
+                              child: Text(
+                                _Cv.breakable(c.$2.trim()),
+                                style: cv.text(
+                                  _Cv.contactSize(c.$2, 12.5),
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                ),
                               ),
                             ),
                           ],

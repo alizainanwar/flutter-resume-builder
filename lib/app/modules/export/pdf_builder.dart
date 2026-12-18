@@ -94,6 +94,20 @@ class _PdfCv {
       .where((e) => e.isNotEmpty)
       .toList();
 
+  /// Middle-dot join whose dot can never start a wrapped line (the space
+  /// before it is non-breaking), matching the on-screen Minimal template.
+  static String dotted(Iterable<String> items) => items.join('\u00A0\u00B7 ');
+
+  /// Long contact lines shrink a step so an email or website fits a narrow
+  /// sidebar on one line instead of wrapping with an orphan ".com".
+  static double contactSize(String value, double base) {
+    final length = value.trim().length;
+    if (length > 34) return base - 2.5;
+    if (length > 27) return base - 1.5;
+    if (length > 21) return base - 0.5;
+    return base;
+  }
+
   pw.TextStyle style(
     double size, {
     bool bold = false,
@@ -142,13 +156,63 @@ class _PdfCv {
     );
   }
 
-  pw.Widget bulletList(String text, {PdfColor color = _body}) {
-    final items = bullets(text);
-    if (items.isEmpty) return pw.SizedBox();
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        for (final item in items)
+  /// A section heading glued to the start of its first entry, so a heading
+  /// never sits alone at the bottom of a page. Entries are lists of small
+  /// chunks (header, then one chunk per bullet or paragraph piece), so even
+  /// an entry taller than a page still breaks cleanly between chunks.
+  List<pw.Widget> section(
+    String title,
+    List<List<pw.Widget>> entries, {
+    PdfColor? color,
+  }) {
+    final widgets = <pw.Widget>[];
+    var first = true;
+    for (final entry in entries) {
+      if (entry.isEmpty) continue;
+      widgets.add(
+        pw.Inseparable(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              if (first) heading(title, color: color),
+              ...entry.take(2),
+            ],
+          ),
+        ),
+      );
+      widgets.addAll(entry.skip(2));
+      first = false;
+    }
+    return widgets;
+  }
+
+  /// Splits long text into sentence-sized chunks so page breaks can fall
+  /// between them instead of inside one huge block.
+  List<String> textChunks(String text) {
+    final sentences = text
+        .trim()
+        .split(RegExp(r'(?<=[.!?])\s+'))
+        .where((s) => s.isNotEmpty);
+    final chunks = <String>[];
+    var current = '';
+    for (final sentence in sentences) {
+      if (current.isNotEmpty && current.length + sentence.length > 240) {
+        chunks.add(current);
+        current = sentence;
+      } else {
+        current = current.isEmpty ? sentence : '$current $sentence';
+      }
+    }
+    if (current.isNotEmpty) chunks.add(current);
+    return chunks;
+  }
+
+  List<pw.Widget> bulletChunks(String text, {PdfColor color = _body}) {
+    final widgets = <pw.Widget>[];
+    for (final item in bullets(text)) {
+      final chunks = textChunks(item);
+      for (var i = 0; i < chunks.length; i++) {
+        widgets.add(
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 2),
             child: pw.Row(
@@ -156,162 +220,149 @@ class _PdfCv {
               children: [
                 pw.Padding(
                   padding: const pw.EdgeInsets.only(top: 5, right: 7),
-                  child: pw.Container(
-                    width: 4,
-                    height: 4,
-                    decoration: pw.BoxDecoration(
-                      color: accent,
-                      shape: pw.BoxShape.circle,
-                    ),
-                  ),
+                  child: i == 0
+                      ? pw.Container(
+                          width: 4,
+                          height: 4,
+                          decoration: pw.BoxDecoration(
+                            color: accent,
+                            shape: pw.BoxShape.circle,
+                          ),
+                        )
+                      : pw.SizedBox(width: 4),
                 ),
                 pw.Expanded(
-                  child: pw.Text(item, style: style(10.5, color: color)),
+                  child: pw.Text(chunks[i], style: style(10.5, color: color)),
                 ),
               ],
             ),
           ),
-      ],
-    );
+        );
+      }
+    }
+    return widgets;
   }
 
-  pw.Widget experienceBlock({PdfColor titleColor = _ink}) => pw.Column(
+  pw.Widget entryHeader(
+    String title,
+    String trailing,
+    String subtitle, {
+    PdfColor titleColor = _ink,
+  }) => pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
-      for (final e in experience)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 12),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Expanded(
-                    child: pw.Text(
-                      e.role.trim(),
-                      style: style(12, bold: true, color: titleColor),
-                    ),
-                  ),
-                  if (dates(e.start, e.end).isNotEmpty)
-                    pw.Text(
-                      dates(e.start, e.end),
-                      style: style(10, bold: true, color: accent),
-                    ),
-                ],
-              ),
+      pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            child: pw.Text(
+              title,
+              style: style(12, bold: true, color: titleColor),
+            ),
+          ),
+          if (trailing.isNotEmpty)
+            pw.Text(trailing, style: style(10, bold: true, color: accent)),
+        ],
+      ),
+      if (subtitle.isNotEmpty)
+        pw.Text(subtitle, style: style(10.5, color: _muted)),
+    ],
+  );
+
+  List<List<pw.Widget>> experienceEntries({PdfColor titleColor = _ink}) => [
+    for (final e in experience)
+      [
+        entryHeader(
+          e.role.trim(),
+          dates(e.start, e.end),
+          [
+            e.company.trim(),
+            e.location.trim(),
+          ].where((s) => s.isNotEmpty).join('  |  '),
+          titleColor: titleColor,
+        ),
+        ...bulletChunks(e.description),
+        pw.SizedBox(height: 12),
+      ],
+  ];
+
+  List<List<pw.Widget>> educationEntries() => [
+    for (final e in education)
+      [
+        entryHeader(
+          [
+            e.degree.trim(),
+            e.field.trim(),
+          ].where((s) => s.isNotEmpty).join(', '),
+          dates(e.start, e.end),
+          e.school.trim(),
+        ),
+        for (final chunk in textChunks(e.details))
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 2),
+            child: pw.Text(chunk, style: style(10.5, color: _body)),
+          ),
+        pw.SizedBox(height: 10),
+      ],
+  ];
+
+  List<List<pw.Widget>> projectEntries() => [
+    for (final p in projects)
+      [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Text(p.name.trim(), style: style(12, bold: true)),
+            ),
+            if (p.link.trim().isNotEmpty)
               pw.Text(
-                [
-                  e.company.trim(),
-                  e.location.trim(),
-                ].where((s) => s.isNotEmpty).join('  |  '),
-                style: style(10.5, color: _muted),
+                p.link.trim(),
+                style: style(contactSize(p.link, 9.5), color: accent),
               ),
-              bulletList(e.description),
-            ],
-          ),
+          ],
         ),
-    ],
-  );
+        for (final chunk in textChunks(p.description))
+          pw.Text(chunk, style: style(10.5, color: _body)),
+        if (p.tools.trim().isNotEmpty)
+          pw.Text(p.tools.trim(), style: style(9.5, bold: true, color: _muted)),
+        pw.SizedBox(height: 10),
+      ],
+  ];
 
-  pw.Widget educationBlock() => pw.Column(
-    crossAxisAlignment: pw.CrossAxisAlignment.start,
-    children: [
-      for (final e in education)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 10),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Expanded(
-                    child: pw.Text(
-                      [
-                        e.degree.trim(),
-                        e.field.trim(),
-                      ].where((s) => s.isNotEmpty).join(', '),
-                      style: style(12, bold: true),
-                    ),
-                  ),
-                  if (dates(e.start, e.end).isNotEmpty)
-                    pw.Text(
-                      dates(e.start, e.end),
-                      style: style(10, bold: true, color: accent),
-                    ),
-                ],
-              ),
-              pw.Text(e.school.trim(), style: style(10.5, color: _muted)),
-              if (e.details.trim().isNotEmpty)
-                pw.Padding(
-                  padding: const pw.EdgeInsets.only(top: 2),
-                  child: pw.Text(
-                    e.details.trim(),
-                    style: style(10.5, color: _body),
-                  ),
+  /// Skill chips in small groups, so a long skills list can break between
+  /// groups instead of overflowing one huge wrap.
+  List<pw.Widget> skillChipGroups({bool onDark = false}) => [
+    for (var i = 0; i < r.skills.length; i += 6)
+      pw.Padding(
+        padding: pw.EdgeInsets.only(bottom: i + 6 < r.skills.length ? 6 : 0),
+        child: pw.Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final s in r.skills.skip(i).take(6))
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
                 ),
-            ],
-          ),
-        ),
-    ],
-  );
-
-  pw.Widget projectsBlock() => pw.Column(
-    crossAxisAlignment: pw.CrossAxisAlignment.start,
-    children: [
-      for (final p in projects)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 10),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Expanded(
-                    child: pw.Text(p.name.trim(), style: style(12, bold: true)),
-                  ),
-                  if (p.link.trim().isNotEmpty)
-                    pw.Text(p.link.trim(), style: style(9.5, color: accent)),
-                ],
-              ),
-              if (p.description.trim().isNotEmpty)
-                pw.Text(p.description.trim(), style: style(10.5, color: _body)),
-              if (p.tools.trim().isNotEmpty)
-                pw.Text(
-                  p.tools.trim(),
-                  style: style(9.5, bold: true, color: _muted),
+                decoration: pw.BoxDecoration(
+                  color: onDark ? PdfColors.white : accentSoft,
+                  borderRadius: pw.BorderRadius.circular(9),
                 ),
-            ],
-          ),
+                child: pw.Text(
+                  s,
+                  style: style(9.5, bold: true, color: onDark ? _ink : accent),
+                ),
+              ),
+          ],
         ),
-    ],
-  );
+      ),
+  ];
 
-  pw.Widget skillChips({bool onDark = false}) => pw.Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      for (final s in r.skills)
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: pw.BoxDecoration(
-            color: onDark ? PdfColors.white : accentSoft,
-            borderRadius: pw.BorderRadius.circular(9),
-          ),
-          child: pw.Text(
-            s,
-            style: style(9.5, bold: true, color: onDark ? _ink : accent),
-          ),
-        ),
-    ],
-  );
-
-  pw.Widget languagesBlock({PdfColor color = _body}) => pw.Column(
-    crossAxisAlignment: pw.CrossAxisAlignment.start,
-    children: [
-      for (final l in languages)
+  List<List<pw.Widget>> languageEntries({PdfColor color = _body}) => [
+    for (final l in languages)
+      [
         pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 4),
           child: pw.Row(
@@ -326,32 +377,43 @@ class _PdfCv {
             ],
           ),
         ),
-    ],
-  );
+      ],
+  ];
 
   /// The standard single-column sections, in template order.
-  List<pw.Widget> sections({bool educationFirst = false, bool chips = true}) {
-    final exp = experience.isEmpty
-        ? <pw.Widget>[]
-        : [heading('Experience'), experienceBlock()];
-    final edu = education.isEmpty
-        ? <pw.Widget>[]
-        : [heading('Education'), educationBlock()];
+  List<pw.Widget> sections({
+    bool educationFirst = false,
+    bool chips = true,
+    bool dottedSkills = false,
+  }) {
+    final exp = section('Experience', experienceEntries());
+    final edu = section('Education', educationEntries());
     return [
-      if (r.summary.trim().isNotEmpty) ...[
-        heading('Profile'),
-        pw.Text(r.summary.trim(), style: style(10.5, color: _body)),
-      ],
+      if (r.summary.trim().isNotEmpty)
+        ...section('Profile', [
+          [
+            for (final chunk in textChunks(r.summary))
+              pw.Text(chunk, style: style(10.5, color: _body)),
+          ],
+        ]),
       ...(educationFirst ? [...edu, ...exp] : [...exp, ...edu]),
-      if (r.skills.isNotEmpty) ...[
-        heading('Skills'),
-        if (chips)
-          skillChips()
-        else
-          pw.Text(r.skills.join(', '), style: style(10.5, color: _body)),
-      ],
-      if (projects.isNotEmpty) ...[heading('Projects'), projectsBlock()],
-      if (languages.isNotEmpty) ...[heading('Languages'), languagesBlock()],
+      if (r.skills.isNotEmpty)
+        ...section('Skills', [
+          if (chips)
+            skillChipGroups()
+          else
+            [
+              for (var i = 0; i < r.skills.length; i += 5)
+                pw.Text(
+                  dottedSkills
+                      ? dotted(r.skills.skip(i).take(5))
+                      : r.skills.skip(i).take(5).join(', '),
+                  style: style(10.5, color: _body),
+                ),
+            ],
+        ]),
+      ...section('Projects', projectEntries()),
+      ...section('Languages', languageEntries()),
     ];
   }
 
@@ -457,31 +519,37 @@ class _PdfCv {
             style: style(11, bold: true, color: _gold),
           ),
         ),
-      if (contacts.isNotEmpty) ...[
-        heading('Contact', color: _gold),
+      ...section('Contact', [
         for (final c in contacts)
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(bottom: 5),
-            child: pw.Text(c, style: style(9.5, color: PdfColors.white)),
-          ),
-      ],
-      if (r.skills.isNotEmpty) ...[
-        heading('Skills', color: _gold),
-        skillChips(onDark: true),
-      ],
-      if (languages.isNotEmpty) ...[
-        heading('Languages', color: _gold),
-        languagesBlock(color: PdfColors.white),
-      ],
+          [
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 5),
+              child: pw.Text(
+                c,
+                style: style(contactSize(c, 9.5), color: PdfColors.white),
+              ),
+            ),
+          ],
+      ], color: _gold),
+      if (r.skills.isNotEmpty)
+        ...section('Skills', [skillChipGroups(onDark: true)], color: _gold),
+      ...section(
+        'Languages',
+        languageEntries(color: PdfColors.white),
+        color: _gold,
+      ),
     ];
     final mainItems = <pw.Widget>[
-      if (r.summary.trim().isNotEmpty) ...[
-        heading('Profile'),
-        pw.Text(r.summary.trim(), style: style(10.5, color: _body)),
-      ],
-      if (experience.isNotEmpty) ...[heading('Experience'), experienceBlock()],
-      if (education.isNotEmpty) ...[heading('Education'), educationBlock()],
-      if (projects.isNotEmpty) ...[heading('Projects'), projectsBlock()],
+      if (r.summary.trim().isNotEmpty)
+        ...section('Profile', [
+          [
+            for (final chunk in textChunks(r.summary))
+              pw.Text(chunk, style: style(10.5, color: _body)),
+          ],
+        ]),
+      ...section('Experience', experienceEntries()),
+      ...section('Education', educationEntries()),
+      ...section('Projects', projectEntries()),
     ];
     return [
       pw.Partitions(
@@ -538,11 +606,11 @@ class _PdfCv {
     if (contacts.isNotEmpty)
       pw.Padding(
         padding: const pw.EdgeInsets.only(top: 10),
-        child: pw.Text(contacts.join('   '), style: style(10, color: _muted)),
+        child: pw.Text(dotted(contacts), style: style(10, color: _muted)),
       ),
     pw.SizedBox(height: 18),
     pw.Container(height: 0.8, color: _line),
-    ...sections(chips: false),
+    ...sections(chips: false, dottedSkills: true),
   ];
 
   List<pw.Widget> _creative() => [
@@ -637,7 +705,10 @@ class _PdfCv {
             for (final c in contacts)
               pw.Padding(
                 padding: const pw.EdgeInsets.only(bottom: 3),
-                child: pw.Text(c, style: style(9.5, color: _muted)),
+                child: pw.Text(
+                  c,
+                  style: style(contactSize(c, 9.5), color: _muted),
+                ),
               ),
           ],
         ),
@@ -653,10 +724,10 @@ class _PdfCv {
         ),
         child: pw.Text(r.summary.trim(), style: style(10.5, color: _body)),
       ),
-    if (experience.isNotEmpty) ...[heading('Experience'), experienceBlock()],
-    if (education.isNotEmpty) ...[heading('Education'), educationBlock()],
-    if (r.skills.isNotEmpty) ...[heading('Core skills'), skillChips()],
-    if (projects.isNotEmpty) ...[heading('Projects'), projectsBlock()],
-    if (languages.isNotEmpty) ...[heading('Languages'), languagesBlock()],
+    ...section('Experience', experienceEntries()),
+    ...section('Education', educationEntries()),
+    if (r.skills.isNotEmpty) ...section('Core skills', [skillChipGroups()]),
+    ...section('Projects', projectEntries()),
+    ...section('Languages', languageEntries()),
   ];
 }

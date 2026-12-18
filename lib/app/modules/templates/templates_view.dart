@@ -75,16 +75,19 @@ class TemplatesView extends StatelessWidget {
                     spacing: 16,
                     runSpacing: 16,
                     children: [
-                      for (final t in templateCatalog)
+                      for (var i = 0; i < templateCatalog.length; i++)
                         SizedBox(
                           width: cardWidth,
-                          child: _TemplateCard(
-                            info: t,
-                            applied: t.id == appliedId,
-                            onTap: () {
-                              c.select(t.id);
-                              Get.to(() => const TemplatePreviewView());
-                            },
+                          child: FadeSlideIn(
+                            index: i,
+                            child: _TemplateCard(
+                              info: templateCatalog[i],
+                              applied: templateCatalog[i].id == appliedId,
+                              onTap: () {
+                                c.select(templateCatalog[i].id);
+                                Get.to(() => const TemplatePreviewView());
+                              },
+                            ),
                           ),
                         ),
                     ],
